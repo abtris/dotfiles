@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run `gh` as an explicitly named account, for one call.
+#
+# The zsh `gh` wrapper (zsh/gh-account) picks the account from the repo's
+# git user.email, and the bare binary falls back to the keyring's active
+# account. Neither helps when a call needs the *other* account than the repo
+# implies (e.g. reading pure-prod-krypton from a personal repo), and
+# `gh auth switch` does not carry over between non-interactive shell calls.
+#
+# Usage:
+#   gh-as abtris          api user/starred
+#   gh-as lprskavec_pure  pr view https://github.com/pure-prod-krypton/<repo>/pull/1
+set -euo pipefail
+
+ACCOUNT="${1:?usage: gh-as <account> <gh args...>}"
+shift
+
+GH_BIN="$(command -v gh)"
+[ -n "$GH_BIN" ] || { echo "gh not found on PATH" >&2; exit 127; }
+
+TOKEN="$(env -u GH_TOKEN "$GH_BIN" auth token --user "$ACCOUNT" || true)"
+if [ -z "$TOKEN" ]; then
+  echo "No stored token for ${ACCOUNT}. Run: gh auth login --user ${ACCOUNT}" >&2
+  exit 1
+fi
+
+GH_TOKEN="$TOKEN" exec "$GH_BIN" "$@"
